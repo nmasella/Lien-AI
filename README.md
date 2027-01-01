@@ -1,42 +1,48 @@
 # Lien · ALPHA
 
 > [!WARNING]
-> **Lien è in versione ALPHA. L’uso in produzione è sconsigliato.**
-> **Non garantiamo la compatibilità tra versioni fino al rilascio della 1.0.** API, configurazione e sessioni salvate possono cambiare. Usa dati di prova e conserva una copia della configurazione prima di aggiornare.
+> **Lien is in alpha. We do not recommend using it in production.**
+> **We do not guarantee compatibility between versions until 1.0 is released.** APIs, configuration and saved sessions may change. Use test data and back up your configuration before upgrading.
 
-Lien permette a un’app che usa le API OpenAI o Anthropic di parlare con un agente di programmazione installato sul tuo Mac. Lien espone un server locale e inoltra le richieste all’agente tramite ACP. Non include modelli, abbonamenti o credenziali.
+Lien lets apps that use OpenAI Chat Completions or Anthropic Messages talk to a coding agent on your Mac. Lien runs a local HTTP server and passes requests to your agent through the Agent Client Protocol (ACP). You supply the agent, model access and credentials.
 
-## Installa su macOS
+## Install on macOS
 
-Su **Apple Silicon e Intel**, con [Homebrew](https://brew.sh/):
+For **Apple Silicon and Intel**, install [Homebrew](https://brew.sh/) and run:
 
 ```sh
+brew tap nmasella/lien https://github.com/nmasella/Lien-AI.git
 brew install nmasella/lien/lien
 lien --version
 ```
 
-Homebrew scarica il binario universale e ne verifica l’integrità. Non devi installare Rust o compilare nulla. Per scaricarlo a mano, scegli l’archivio `lien-…-macos-universal.tar.gz` nelle [release](https://github.com/nmasella/homebrew-lien/releases), non gli archivi automatici del tap.
+Homebrew verifies the universal binary archive against its SHA-256 checksum. No Rust toolchain or compilation required.
 
-## Prima prova
+**Already using the original tap?** Run `brew tap --custom-remote nmasella/lien https://github.com/nmasella/Lien-AI.git` once instead of the first command. If Lien is already installed, follow the upgrade instructions below.
 
-1. Installa e autentica un agente compatibile con ACP, per esempio OpenCode. Controlla che funzioni dal terminale.
-2. Esegui `lien scan` per vedere quali agenti sono disponibili.
-3. Segui la **[guida utente](docs/USER_GUIDE.md)** per configurare un ambiente di prova separato, creare il token e inviare la prima richiesta.
+For direct downloads, choose `lien-…-macos-universal.tar.gz` in [Releases](https://github.com/nmasella/Lien-AI/releases). The automatically generated source archives contain only the tap files.
 
-## Aggiorna
+## Try it
 
-Ferma il server con `Ctrl+C`, poi esegui:
+1. Install an ACP-compatible agent such as OpenCode and sign in to your provider through that agent.
+2. Run `lien scan` to see which agents Lien can find.
+3. Follow the **[user guide](docs/USER_GUIDE.md)** to set up a separate test profile, create a token, and send your first request.
+
+## Upgrade
+
+Stop the server with `Ctrl+C`, back up your configuration, then run:
 
 ```sh
 brew update
 brew upgrade nmasella/lien/lien
 lien --version
+lien config validate
 ```
 
-Valida la configurazione con `lien config validate` e riavvia il server. Se il comando mostra una versione inattesa, controlla `type -a lien`: potrebbe esserci un’altra installazione nel percorso di ricerca.
+Restart the server. If you see the wrong version, use `type -a lien` to check for another copy on your `PATH`.
 
-## Segnala un problema
+## Report a problem
 
-Apri una [segnalazione](https://github.com/nmasella/homebrew-lien/issues) indicando versione di Lien, macOS, architettura, agente e passaggi minimi per riprodurre il problema. **Le segnalazioni sono pubbliche:** non allegare token, chiavi, percorsi personali, messaggi privati o file di configurazione completi.
+[Open an issue](https://github.com/nmasella/Lien-AI/issues) with the Lien version, macOS version, CPU architecture, agent version and minimal reproduction steps. **Issues are public.** Never post tokens, keys, private prompts, personal paths or full configuration files.
 
-Questo repository distribuisce la formula Homebrew e la documentazione. Gli eseguibili e le relative licenze sono nelle release. Non contiene i sorgenti di Lien.
+This repository contains the Homebrew formula and user documentation. Release archives contain the executable and license notices, not Lien’s source code.

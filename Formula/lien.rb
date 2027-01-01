@@ -1,7 +1,7 @@
 class Lien < Formula
   desc "Local gateway from OpenAI and Anthropic APIs to ACP coding agents"
-  homepage "https://github.com/nmasella/homebrew-lien"
-  url "https://github.com/nmasella/homebrew-lien/releases/download/v0.1.0-alpha.1/lien-0.1.0-alpha.1-macos-universal.tar.gz"
+  homepage "https://github.com/nmasella/Lien-AI"
+  url "https://github.com/nmasella/Lien-AI/releases/download/v0.1.0-alpha.1/lien-0.1.0-alpha.1-macos-universal.tar.gz"
   version "0.1.0-alpha.1"
   sha256 "80c4d7e4eb6416d64cf34294fb00b2f8e68375ff6b5e7885dbc4b1754fd53e88"
   license "MIT"

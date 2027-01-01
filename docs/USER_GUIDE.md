@@ -1,32 +1,35 @@
-# Guida utente di Lien
+# Lien user guide
 
 > [!WARNING]
-> **Alpha, solo per test.** Uso in produzione sconsigliato. Fino alla 1.0 non è garantita la compatibilità tra versioni.
+> **Alpha, for testing only.** Production use is not recommended. Compatibility between versions is not guaranteed until 1.0.
 
-## 1. Prepara il Mac
+## 1. Prepare your Mac
 
-Installa [Homebrew](https://brew.sh/) e un agente che supporti ACP (Agent Client Protocol). Questa guida usa **OpenCode**: prima di proseguire, verifica che `opencode --version` funzioni e completa l’accesso al tuo fornitore nell’agente. Il token di Lien non sostituisce questo accesso. Una chiamata al modello può consumare credito.
+Install [Homebrew](https://brew.sh/) and an agent that supports the Agent Client Protocol (ACP). This guide uses **OpenCode**. Check `opencode --version` and sign in to your provider through the agent. A Lien token does not replace your provider login. Model calls may incur charges.
 
 ```sh
+brew tap nmasella/lien https://github.com/nmasella/Lien-AI.git
 brew install nmasella/lien/lien
 lien --version
 lien --help
 ```
 
-Per provare solo l’installazione, puoi fermarti qui. Per il test completo apri due terminali. La prova usa la porta `8788` e una configurazione separata da quella abituale di Lien.
+If you registered the previous tap, replace the first command with `brew tap --custom-remote nmasella/lien https://github.com/nmasella/Lien-AI.git`.
 
-## 2. Terminale A: configura e avvia il server
+To test the installation alone, stop here. For a full test, open two terminals. We’ll use port `8788` and a separate configuration directory so the test won’t change your usual Lien settings.
+
+## 2. Terminal A: configure and start the server
 
 ```sh
 export LIEN_CONFIG_DIR="$HOME/.config/lien-alpha"
-mkdir -p "$LIEN_CONFIG_DIR" "$HOME/lien-prova"
+mkdir -p "$LIEN_CONFIG_DIR" "$HOME/lien-test"
 lien scan
 lien scan --write
 ```
 
-`scan` elenca i programmi riconosciuti nel `PATH`. `scan --write` aggiunge a `lien.toml` quelli mancanti, senza sovrascrivere le configurazioni esistenti. **Prima di avviare il server**, apri `"$LIEN_CONFIG_DIR/lien.toml"` e conserva solo gli agenti che intendi provare: `doctor` e il server possono avviare gli agenti configurati.
+`scan` lists supported agents on your `PATH`. `scan --write` adds missing agents to `lien.toml` without overwriting existing entries. **Before starting the server**, open `$LIEN_CONFIG_DIR/lien.toml` and keep only the agents you intend to test. Both `doctor` and the server may launch configured agents.
 
-Per un primo test solo con OpenCode, la sezione può essere questa. Sostituisci il percorso con il risultato di `command -v opencode` e non duplicare una sezione già presente.
+For a first test with OpenCode alone, use this configuration. Replace the executable path with the output of `command -v opencode`. Edit existing sections instead of duplicating them.
 
 ```toml
 [harnesses.opencode]
@@ -38,7 +41,7 @@ permissions_mode = "deny"
 auto = "auto"
 ```
 
-`deny` rifiuta le richieste di permesso che l’agente sottopone a Lien. **Non è una sandbox**: l’agente può agire con i permessi del tuo utente. Non usare cartelle con dati sensibili. Se l’agente richiede un modello specifico, sostituisci il valore a destra di `auto` con l’identificativo accettato dal tuo agente. Il nome nel client resta `opencode-auto`.
+`deny` rejects permission requests the agent forwards to Lien. **It is not a sandbox.** The agent may run with your account’s permissions. Use a folder without sensitive data. If the agent requires a specific model, replace the value on the right of `auto` with an ID it accepts. The client still uses `opencode-auto`.
 
 ```sh
 lien config validate
@@ -46,9 +49,9 @@ lien doctor
 lien serve --bind 127.0.0.1:8788
 ```
 
-Lascia aperto il terminale. Il server è in ascolto solo su questo Mac. Se `doctor` segnala un errore, controlla percorso, accesso al fornitore e supporto ACP prima di proseguire.
+Leave this terminal open. Lien listens only on this Mac. If `doctor` reports an error, check the executable path, provider login and ACP support before continuing.
 
-## 3. Terminale B: verifica il server e crea un token
+## 3. Terminal B: check the server and create a token
 
 ```sh
 export LIEN_CONFIG_DIR="$HOME/.config/lien-alpha"
@@ -56,76 +59,76 @@ BASE=http://127.0.0.1:8788
 curl -fsS "$BASE/health"
 ```
 
-Controlla che nella risposta compaia `opencode`. `/health` è pubblico e non invia messaggi al modello. Ora crea un token limitato a questo agente e alla cartella di prova:
+Look for `opencode` in the response. `/health` requires no token and sends no prompt to a model. Now create a short-lived token for the test agent and working directory:
 
 ```sh
-LIEN_TOKEN="$(lien auth generate --name prova --harness opencode --cwd "$HOME/lien-prova" --expires 1h)"
+LIEN_TOKEN="$(lien auth generate --name demo --harness opencode --cwd "$HOME/lien-test" --expires 1h)"
 curl -fsS "$BASE/v1/models" -H "Authorization: Bearer $LIEN_TOKEN"
 ```
 
-Cerca `opencode-auto` nell’elenco. Il token è restituito una volta sola e in questo esempio rimane nella variabile della shell. Se `prova` esiste già, usa un nome diverso oppure rinnova il token con `LIEN_TOKEN="$(lien auth rotate prova --expires 1h)"`: quello precedente smetterà di funzionare.
+Look for `opencode-auto`. Lien returns the secret once. These commands keep it in a shell variable. If `demo` already exists, choose a different name or run `LIEN_TOKEN="$(lien auth rotate demo --expires 1h)"`. Rotation invalidates the previous token.
 
-## 4. Invia una richiesta
+## 4. Send a request
 
-**OpenAI — Chat Completions**
+### OpenAI Chat Completions
 
 ```sh
 curl -i "$BASE/v1/chat/completions" \
   -H "Authorization: Bearer $LIEN_TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"model":"opencode-auto","messages":[{"role":"user","content":"Rispondi solo con OK. Non usare strumenti."}]}'
+  -d '{"model":"opencode-auto","messages":[{"role":"user","content":"Reply only with OK. Do not use tools."}]}'
 ```
 
-Attendi `HTTP 200` e leggi `choices[0].message.content`. Per lo streaming aggiungi `"stream":true` al corpo JSON e usa `curl -N`.
+Expect HTTP 200 and check `choices[0].message.content`. To stream the answer, add `"stream":true` to the JSON object and use `curl -N`.
 
-**Anthropic — Messages**
+### Anthropic Messages
 
 ```sh
 curl -i "$BASE/v1/messages" \
   -H "x-api-key: $LIEN_TOKEN" -H 'anthropic-version: 2023-06-01' \
   -H 'Content-Type: application/json' \
-  -d '{"model":"opencode-auto","max_tokens":64,"messages":[{"role":"user","content":"Rispondi solo con OK. Non usare strumenti."}]}'
+  -d '{"model":"opencode-auto","max_tokens":64,"messages":[{"role":"user","content":"Reply only with OK. Do not use tools."}]}'
 ```
 
-Leggi i blocchi di testo in `content`. Gli input immagine non sono supportati. La disponibilità degli strumenti del client dipende dal supporto MCP HTTP dell’agente.
+Read the text blocks in `content`. Image inputs are not supported. Client tools require HTTP MCP support in the agent.
 
-### Collega un client
+### Configure a client
 
-| Impostazione | OpenAI | Anthropic |
+| Setting | OpenAI | Anthropic |
 |---|---|---|
-| URL di base per SDK standard | `http://127.0.0.1:8788/v1` | `http://127.0.0.1:8788` |
-| API | Chat Completions, non Responses | Messages |
-| Chiave | Token di Lien | Token di Lien |
-| Modello di esempio | `opencode-auto` | `opencode-auto` |
+| Standard SDK base URL | `http://127.0.0.1:8788/v1` | `http://127.0.0.1:8788` |
+| API | Chat Completions, not Responses | Messages |
+| API key | Lien token | Lien token |
+| Example model | `opencode-auto` | `opencode-auto` |
 
-Se l’app chiede l’URL completo, usa l’indirizzo della chiamata `curl` corrispondente. Se chiede la chiave in un campo grafico su macOS, puoi copiarla con `printf %s "$LIEN_TOKEN" | pbcopy`. Cancella poi gli appunti e non condividere la chiave. Evita di configurare l’agente a valle perché richiami lo stesso endpoint di Lien: creeresti un ciclo.
+If your app asks for the full endpoint, use the corresponding `curl` URL above. On macOS, `printf %s "$LIEN_TOKEN" | pbcopy` copies the token for a graphical client. Clear your clipboard afterwards. Do not configure the downstream agent to call the same Lien endpoint: that creates a loop.
 
-### Conversazioni e strumenti
+### Conversations and tools
 
-- Per continuare una conversazione conserva l’intestazione di risposta `X-ACP-Session-Id` e reinviala nelle richieste successive con lo stesso modello e token. Per ricominciare, omettila. Puoi chiudere una sessione con `DELETE /v1/sessions/{id}` e lo stesso token.
-- `X-Lien-Model-Selection: unverified` significa che l’agente non ha confermato il modello scelto. Controlla anche `X-Lien-Active-Model`, se presente.
-- Se il client invia `tools`, deve gestire `tool_calls` o `tool_use` e restituire i risultati con gli stessi identificativi e la stessa sessione. Non eseguire automaticamente azioni che non hai autorizzato.
+- Save the `X-ACP-Session-Id` response header and send it with subsequent requests using the same token and model. Omit it to start over. To close a session, send `DELETE /v1/sessions/{id}` with the same token.
+- `X-Lien-Model-Selection: unverified` means the agent did not confirm the requested model. Check `X-Lien-Active-Model` when present.
+- If your client supplies `tools`, handle `tool_calls` or `tool_use` and return results with the same identifiers and session. Do not run actions you have not authorized.
 
-## 5. Risolvi i problemi
+## 5. Troubleshooting
 
-| Sintomo | Controllo |
+| Symptom | What to check |
 |---|---|
-| Connessione rifiutata | Tieni aperto il terminale A e verifica indirizzo e porta. |
-| Nessun agente | Controlla `lien scan`, il `PATH`, il file `lien.toml` e `lien doctor`. |
-| 401 | Controlla `lien auth list` e la directory di configurazione in entrambi i terminali. Se il codice è `harness_authentication_required`, accedi nell’agente. |
-| 403 o modello sconosciuto | Verifica gli agenti autorizzati dal token e usa un nome di `/v1/models`. |
-| 429 | Leggi il codice di errore: limite locale, quota del fornitore o budget. Rispetta `Retry-After` quando presente. |
-| 501 o 504 | Prova solo testo, senza strumenti. Per un modello lento, imposta `LIEN_PROMPT_TIMEOUT_SECS=120` prima di riavviare il server. |
+| Connection refused | Keep terminal A open. Verify the host and port. |
+| No agents | Check `lien scan`, `PATH`, `lien.toml` and `lien doctor`. |
+| 401 | Check `lien auth list` and both terminals’ configuration directories. For `harness_authentication_required`, sign in through the agent. |
+| 403 or unknown model | Check the token’s allowed agents and use a model from `/v1/models`. |
+| 429 | Read the error code to distinguish local limits, provider quota and team budget. Honor `Retry-After` when present. |
+| 501 or 504 | Try text without tools. For slow models, set `LIEN_PROMPT_TIMEOUT_SECS=120` in the server environment before restarting. |
 
-Usa `lien doctor --json` per la diagnosi locale. Prima di aprire una [segnalazione pubblica](https://github.com/nmasella/homebrew-lien/issues), rimuovi segreti, percorsi privati e contenuti dei messaggi.
+Use `lien doctor --json` for local diagnostics. Remove secrets, private paths and message contents before [opening a public issue](https://github.com/nmasella/Lien-AI/issues).
 
-## 6. Termina la prova, aggiorna o disinstalla
+## 6. Finish the test, upgrade or uninstall
 
-Nel terminale B esegui `lien auth revoke prova` e `unset LIEN_TOKEN`. Nel terminale A interrompi il server con `Ctrl+C`.
+In terminal B, run `lien auth revoke demo` and `unset LIEN_TOKEN`. Stop the server in terminal A with `Ctrl+C`.
 
-La directory di configurazione predefinita è `~/.config/lien`; per riprendere questa prova reimposta `LIEN_CONFIG_DIR` in ogni nuova shell. `lien.toml` contiene le impostazioni, `credentials.toml` gli hash dei token, `sessions.json` lo stato dei turni sospesi. Tratta l’intera directory, inclusi eventuali file di audit e budget, come privata.
+The default configuration directory is `~/.config/lien`. To resume this test, set `LIEN_CONFIG_DIR` again in each new shell. `lien.toml` holds settings, `credentials.toml` stores token hashes, and `sessions.json` stores pending tool turns. Keep the entire directory private, including audit and budget files.
 
-Per aggiornare, salva prima una copia della directory a server fermo, quindi esegui:
+Before upgrading, stop the server and back up the directory. Then run:
 
 ```sh
 brew update
@@ -134,4 +137,4 @@ lien --version
 lien config validate
 ```
 
-Riavvia il server per usare la nuova versione. Per disinstallare: `brew uninstall nmasella/lien/lien`, poi, facoltativamente, `brew untap nmasella/lien`. I dati locali di Lien restano sul Mac.
+Restart the server to use the new version. To uninstall, run `brew uninstall nmasella/lien/lien` and optionally `brew untap nmasella/lien`. Your local configuration and data remain on your Mac.
